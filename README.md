@@ -2,7 +2,7 @@
 
 100秒で単語を撃ち抜く、カートゥーンの4択アーケード。
 
-**プレイ:** https://159265moneys.github.io/dopa-toeic/
+**プレイ:** https://word-rush-a7134623fac6da51.okintama.chatgpt.site
 
 Safariで開き、共有 →「ホーム画面に追加」で縦画面のアプリとして起動できます。
 
@@ -44,6 +44,6 @@ npm run build
 
 ## 配信と端末
 
-mainへのpushでテスト・ビルド後GitHub Pagesに反映。定期実行の仕組みはありません。
+GitHubは非公開の原本コピー。実際の配信はSitesの本人限定公開です。配信方法は `docs/DEPLOYMENT.md` を参照。定期実行はありません。
 
 PWAの初回オンライン起動後はオフラインでも起動できます。iOS Safariは振動API非対応のため、振動は対応端末のみ。実機iPhoneのスピーカー・タッチ・切り欠きの最終確認は別途必要です。
