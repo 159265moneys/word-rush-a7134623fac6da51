@@ -1,0 +1,6 @@
+node_modules/
+dist/
+references/*
+!references/README.md
+artifacts/
+.DS_Store
