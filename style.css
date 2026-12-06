@@ -17,6 +17,7 @@
 @media(prefers-reduced-motion:reduce){.home-cast .character,.sticker,.home-burst{animation:none}}
 
 /* Review pass: preserve contrast and readable answer zones at maximum energy. */
+#cabinet{position:fixed;left:50%;top:50%;margin-left:-196.5px;margin-top:-426px}
 .hud::before{content:'';position:absolute;inset:-14px -16px -12px -20px;background:linear-gradient(#21103bed,#21103ba8,transparent);z-index:-1;pointer-events:none}
 .status-rail{background:#21103bdb;border-radius:9px;padding:0 8px;left:18px;right:18px;height:32px}
 .question-top{background:#21103bde;padding:5px 9px;margin-bottom:5px;border-radius:7px}
