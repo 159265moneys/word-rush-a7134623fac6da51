@@ -7,7 +7,7 @@
     "dev": "node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
     "sprites": "node scripts/sprites.mjs",
-    "test": "node --test tests/engine.test.mjs",
+    "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/browser.mjs"
   },
   "devDependencies": {

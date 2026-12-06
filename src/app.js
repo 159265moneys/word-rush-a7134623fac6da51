@@ -2,14 +2,23 @@ import {Game, SPECIALS, CONTINUE_CHANCES} from './engine.js';
 import {WORDS} from './words.js';
 import {ArcadeAudio} from './audio.js';
 import {Effects} from './effects.js';
+import {loadProfile,createRecord,appendRecord,saveProfile,rankForScore} from './records.js';
+import {SpriteAnimator} from './sprites.js';
 
 const $ = id => document.getElementById(id);
 const cabinet=$('cabinet'), audio=new ArcadeAudio(), fx=new Effects($('fx'));
+const sprites=new SpriteAnimator();
 const game=new Game(WORDS);
 const cast=['fox','alien','robot'], names=['FOXY','LULU','BEEP'];
+document.querySelectorAll('.home-cast .character').forEach(el=>sprites.mount(el,cast.find(name=>el.classList.contains(`cast-${name}`))));
+let lastCutinVariant=-1;
 let character=0, lastCharacter=-1, task=null, lastFrame=performance.now(), running=false, best=0, modalReturn=null;
 let preferences={sound:true,effects:true,haptics:true};
 try {best=Number(localStorage.getItem('dopa-best'))||0;preferences={...preferences,...JSON.parse(localStorage.getItem('dopa-settings')||'{}')};}catch{}
+let storage;try{storage=localStorage;}catch{}
+let profile=loadProfile(storage),activeRecord=profile.history[0]||null;
+const unsavedRecords=new Set();
+best=Math.max(best,profile.best);
 const fmt = n => n.toLocaleString('en-US');
 const sprite = name => `./assets/sprites/${name}.png`;
 function resize() {
@@ -30,6 +39,7 @@ resize();window.addEventListener('resize',resize);window.visualViewport?.addEven
 
 function applyPreferences() {
   audio.setMuted(!preferences.sound);fx.reduced=!preferences.effects;
+  sprites.reduced=!preferences.effects;
   cabinet.classList.toggle('reduced',!preferences.effects);
   $('sound').setAttribute('aria-pressed',String(!preferences.sound));
   $('sound').setAttribute('aria-label',preferences.sound?'サウンドをオフ':'サウンドをオン');
@@ -41,9 +51,9 @@ function applyPreferences() {
 }
 applyPreferences();
 function vibrate(pattern) {if(preferences.haptics && navigator.vibrate) navigator.vibrate(pattern);}
-function updateBest() {$('home-best').textContent=fmt(best);$('high-score-mini').textContent=`BEST ${fmt(best)}`;}
+function updateBest() {$('home-best').textContent=fmt(best);$('high-score-mini').textContent=`BEST ${fmt(best)}`;$('last-result').disabled=!profile.history.length;}
 updateBest();
-function screen(id) {for(const name of ['home','play','results']) $(name).hidden=name!==id;}
+function screen(id) {for(const name of ['home','play','results','records']) $(name).hidden=name!==id;cabinet.dataset.screen=id;}
 function schedule(ms,fn) {task={left:ms/1000,fn};}
 function animate(el,name) {el.classList.remove(name);void el.offsetWidth;el.classList.add(name);}
 function impact(tier=1) {animate(cabinet,'shake');animate($('flash'),'fire');vibrate([18+tier*7,35,12+tier*5]);}
@@ -96,14 +106,58 @@ function renderTime() {
   $('question-timer').style.transform=`scaleX(${Math.max(0,game.questionLeft/game.questionLimit)})`;
   $('question-timer').parentElement.classList.toggle('urgent',game.questionLeft<=1);
 }
+function recordDate(record) {return new Date(record.date).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});}
+function goHome() {
+  closeModals();audio.stop();fx.clear();cabinet.classList.remove('cold','cinematic','shake');cabinet.dataset.round='0';cabinet.dataset.energy='0';
+  updateBest();screen('home');
+}
+function showRecords() {
+  closeModals();audio.stop();fx.clear();cabinet.dataset.round='0';cabinet.dataset.energy='0';
+  const t=profile.totals;
+  $('records-best').textContent=fmt(best);$('records-plays').textContent=fmt(t.plays);
+  $('records-correct').textContent=fmt(t.correct);$('records-rate').textContent=t.answered?`${Math.round(t.correct/t.answered*100)}%`:'—';
+  $('records-combo').textContent=fmt(t.maxCombo);$('records-round').textContent=t.bestRound?`R${t.bestRound}`:'—';
+  $('history-count').textContent=`${profile.history.length} GAMES`;
+  $('history-list').replaceChildren(...profile.history.map(record=>{
+    const button=document.createElement('button');button.className='history-item';button.dataset.recordId=record.id;
+    const rank=document.createElement('b');rank.className='history-rank';rank.textContent=rankForScore(record.score)[0];
+    const detail=document.createElement('div');const score=document.createElement('strong');score.textContent=fmt(record.score);
+    const meta=document.createElement('span');meta.textContent=`${record.correct}/${record.answered} 正解 · ${record.maxCombo} COMBO`;
+    detail.append(score,meta);
+    const info=document.createElement('div');info.className='history-date';const date=document.createElement('span');date.textContent=recordDate(record);
+    const state=document.createElement('small');state.textContent=record.completed?'FINISH':'途中終了';info.append(date,state);
+    button.append(rank,detail,info);button.addEventListener('click',()=>showResult(record));return button;
+  }));
+  if(!profile.history.length){const empty=document.createElement('div');empty.className='history-empty';empty.innerHTML='<img src="./assets/sprites/star.png" alt=""><b>最初の記録をつくろう!</b>';$('history-list').append(empty);}
+  screen('records');
+}
+function showResult(record,{newBest=false,unsaved=unsavedRecords.has(record?.id)}={}) {
+  if(!record)return;
+  activeRecord=record;closeModals();fx.clear();
+  const rate=record.answered?Math.round(100*record.correct/record.answered):0;
+  const [rank,title]=rankForScore(record.score);
+  $('rank').textContent=rank;$('rank').style.fontSize=rank.length>2?'61px':rank.length>1?'74px':'88px';$('rank-title').textContent=title;
+  $('result-stamp').textContent=`${recordDate(record)} · ${unsaved?'保存できません':record.completed?'FINISH':'途中終了'}`;
+  $('final-score').textContent=fmt(record.score);$('result-best').textContent=`BEST ${fmt(best)}`;
+  $('result-hits').textContent=`${record.correct}/${record.answered}`;$('result-combo').textContent=record.maxCombo;$('result-rate').textContent=`${rate}%`;
+  $('result-round').textContent=record.bestRound?`R${record.bestRound}`:'—';$('result-time').textContent=record.seconds.toFixed(1);
+  $('result-rank-number').textContent=`#${1+profile.history.filter(r=>r.score>record.score).length}`;
+  $('new-best').hidden=!newBest;$('mistake-count').textContent=record.mistakes.length;
+  cabinet.classList.remove('cold','cinematic','shake');cabinet.dataset.round='0';cabinet.dataset.energy='0';screen('results');$('replay').focus();
+}
 function setCharacter(index) {
   character=index;
   $('fighter').className=`character cast-${cast[index]}`;
   $('cutin-character').className=`character cast-${cast[index]}`;
+  sprites.mount($('fighter'),cast[index]);sprites.mount($('cutin-character'),cast[index]);
   $('name-tag').textContent=names[index];
 }
-function cutin(art,detail,duration,done,tier='',simple=false) {
+function cutin(art,detail,duration,done,tier='',simple=false,variant=null) {
   game.phase='cutin';$('cutin-art').src=sprite(art);$('cutin-art').alt=art.toUpperCase();
+  const variants=['full','frame','diagonal','shutter'];
+  if(!simple){let index=Math.floor(Math.random()*variants.length);if(index===lastCutinVariant)index=(index+1)%variants.length;lastCutinVariant=index;$('cutin').dataset.variant=variant||variants[index];}
+  else $('cutin').dataset.variant='full';
+  sprites.play($('cutin-character'),'celebrate');
   cabinet.classList.add('cinematic');
   $('cutin-detail').textContent=detail;$('cutin').dataset.tier=tier;
   $('cutin').classList.toggle('simple',simple);$('cutin').hidden=false;
@@ -156,11 +210,13 @@ function feedback(result) {
   }
   $('feedback').hidden=false;$('feedback').classList.toggle('miss-feedback',!result.correct);
   if(result.correct) {
+    sprites.play($('fighter'),'shoot','celebrate');
     cabinet.classList.remove('cold');audio.setEnergy(game.combo,game.round);audio.correct(game.combo,result.special);
     $('feedback-art').src=sprite(result.special?'jackpot':game.questionLeft/game.questionLimit>.65?'perfect':'nice');
     $('feedback-art').alt='正解';renderGain(result.points,currentTier());
     $('correction').textContent='';fx.burst(196,340,1+currentTier());impact(1+currentTier());
   } else {
+    sprites.play($('fighter'),result.timeout?'miss':'shoot',result.timeout?null:'miss');
     audio.miss();fx.clear({keepShots:true});vibrate(0);cabinet.classList.add('cold');cabinet.classList.remove('shake');$('flash').classList.remove('fire');
     $('feedback-art').src=sprite('miss');$('feedback-art').alt=result.timeout?'時間切れ':'不正解';
     renderGain(result.penalty,2,true);
@@ -187,22 +243,20 @@ async function start() {
   cutin('ready','100 SEC / WORD RUSH',550,()=>cutin('go','',380,()=>{game.phase='transition';nextQuestion();},'',true),'',true);
   lastFrame=performance.now();
 }
-function finish() {
+function finish({completed=game.remaining<=0,destination='results',celebrate=true}={}) {
   if(!running)return;running=false;game.phase='finished';task=null;audio.stop();vibrate(0);fx.energy=0;
   $('feedback').hidden=true;$('cutin').hidden=true;cabinet.classList.remove('cinematic');closeModals();
-  const previousBest=best;best=Math.max(best,game.score);try{localStorage.setItem('dopa-best',String(best));}catch{}
-  const rate=game.answered?Math.round(100*game.correct/game.answered):0;
-  const [rank,title]=game.score>=40000?['SSS','ABSOLUTE LEGEND']:game.score>=20000?['SS','RAINBOW HERO']:game.score>=10000?['S','RUSH MASTER']:game.score>=5000?['A','SHARP SHOOTER']:game.score>=2000?['B','NICE SHOT!']:['C','KEEP SHOOTING!'];
-  $('rank').textContent=rank;$('rank').style.fontSize=rank.length>2?'72px':rank.length>1?'88px':'104px';$('rank-title').textContent=title;
-  $('final-score').textContent=fmt(game.score);$('result-best').textContent=`BEST ${fmt(best)}`;
-  $('result-hits').textContent=game.correct;$('result-combo').textContent=game.maxCombo;$('result-rate').textContent=`${rate}%`;
-  $('new-best').hidden=game.score<=previousBest;$('mistake-count').textContent=new Set(game.mistakes.map(m=>m.word)).size;
-  updateBest();screen('results');cabinet.classList.remove('cold');cabinet.dataset.round='0';audio.fanfare(3);fx.burst(196,290,4);
+  const previousBest=best,record=createRecord(game,{completed});
+  profile=appendRecord(profile,record);best=profile.best;const saved=saveProfile(storage,profile);
+  if(saved)unsavedRecords.clear();else unsavedRecords.add(record.id);
+  updateBest();showResult(record,{newBest:record.score>previousBest,unsaved:!saved});
+  if(destination==='home')goHome();else if(celebrate){audio.fanfare(3);fx.burst(196,250,4);}
+  return record;
 }
 function pause() {
   if(!running||game.phase==='paused')return;
   flushClock();if(!running)return;
-  if(game.pause()) {audio.stop();vibrate(0);$('pause-panel').hidden=false;cabinet.classList.add('modal-open');$('resume').focus();}
+  if(game.pause()) {audio.stop();vibrate(0);$('pause-score').textContent=fmt(game.score);$('pause-time').textContent=game.remaining.toFixed(1);$('pause-panel').hidden=false;cabinet.classList.add('modal-open');$('resume').focus();}
 }
 function resume() {
   if(game.phase!=='paused')return;
@@ -214,7 +268,7 @@ function closeModals() {
 }
 function openModal(id) {modalReturn=document.activeElement;$(id).hidden=false;cabinet.classList.add('modal-open');$(id).querySelector('button')?.focus();}
 function review() {
-  const unique=[...new Map(game.mistakes.map(m=>[m.word,m])).values()];
+  const unique=activeRecord?.mistakes || [];
   $('review-list').replaceChildren(...unique.map(m=>{
     const row=document.createElement('article');row.className='review-item';const top=document.createElement('div');
     const word=document.createElement('b');word.textContent=m.word;const meaning=document.createElement('span');meaning.textContent=m.meaning;
@@ -225,8 +279,12 @@ function review() {
 }
 $('start').addEventListener('click',start);$('replay').addEventListener('click',start);
 $('pause').addEventListener('click',pause);$('resume').addEventListener('click',resume);
-$('quit').addEventListener('click',finish);$('review-open').addEventListener('click',review);
-$('home-open').addEventListener('click',()=>{screen('home');fx.clear();});
+$('quit').addEventListener('click',()=>finish({completed:false}));$('review-open').addEventListener('click',review);
+$('home-open').addEventListener('click',goHome);$('records-home').addEventListener('click',goHome);
+$('records-open').addEventListener('click',showRecords);$('result-records').addEventListener('click',showRecords);
+$('last-result').addEventListener('click',()=>showResult(profile.history[0]));$('records-play').addEventListener('click',start);
+$('pause-home').addEventListener('click',()=>finish({completed:false,destination:'home',celebrate:false}));
+$('restart').addEventListener('click',()=>{finish({completed:false,celebrate:false});start();});
 $('how-to').addEventListener('click',()=>openModal('help-panel'));
 document.querySelectorAll('.settings-open').forEach(b=>b.addEventListener('click',()=>openModal('settings-panel')));
 document.querySelectorAll('.close-modal').forEach(b=>b.addEventListener('click',closeModals));
@@ -248,7 +306,7 @@ function frame(now) {
   if(game.phase!=='paused') {
     if(task) {task.left-=dt;if(task.left<=0){const fn=task.fn;task=null;fn();}}
     else if(game.phase==='answering'){const result=game.tick(dt);if(result)handleTick(result);}
-    fx.protectText=game.phase==='answering';fx.update(Math.min(dt,.05));
+    fx.protectText=game.phase==='answering';fx.update(Math.min(dt,.05));sprites.update(Math.min(dt,.05));
   }
   if(running)renderTime();audio.update();requestAnimationFrame(frame);
 }
@@ -256,9 +314,9 @@ requestAnimationFrame(frame);
 if('serviceWorker' in navigator && location.hostname!=='localhost' && location.hostname!=='127.0.0.1') navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Explicit development harness, never included as a normal production control.
 if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')) {
-  window.__qa={game,finish,nextQuestion,audio,fx,preferences,pause,resume,
+  window.__qa={game,finish,nextQuestion,audio,fx,sprites,preferences,pause,resume,profile:()=>profile,
     getState:()=>({phase:game.phase,score:game.score,combo:game.combo,remaining:game.remaining,questionLeft:game.questionLeft,round:game.round,special:game.special,answer:game.question?.meaning,questionNumber:game.questionNumber}),
     force:({round=0,combo=0,special=null,remaining=100}={})=>{task=null;$('cutin').hidden=true;$('feedback').hidden=true;running=true;game.round=round;game.combo=combo;game.remaining=remaining;game.roundHits=[];cabinet.classList.remove('cold','cinematic');nextQuestion();task=null;$('cutin').hidden=true;cabinet.classList.remove('cinematic');game.special=special;game.phase='answering';renderHud();renderTime();audio.setEnergy(combo,round);fx.energy=round*.3+combo*.05;},
-    cutin:(tier='rainbow')=>{game.special=tier;cutin(tier,`正解で ×${SPECIALS[tier].multiplier} ＋ RUSH`,1800,()=>game.openQuestion(),tier);},
+    cutin:(tier='rainbow',variant=null)=>{game.special=tier;cutin(tier,`正解で ×${SPECIALS[tier].multiplier} ＋ RUSH`,1800,()=>game.openQuestion(),tier,false,variant);},
   };
 }
