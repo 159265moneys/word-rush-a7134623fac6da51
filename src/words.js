@@ -2,7 +2,7 @@ const rows = [
   ['invoice','請求書','n','Please send the invoice by Friday.'],
   ['receipt','領収書','n','Keep your receipt for a refund.'],
   ['deadline','締め切り','n','The deadline is next Monday.'],
-  ['appointment','予約','n','I have an appointment at ten.'],
+  ['appointment','面会の約束','n','I have an appointment at ten.'],
   ['itinerary','旅程','n','Please check your travel itinerary.'],
   ['inventory','在庫','n','We check our inventory every month.'],
   ['revenue','収益','n','Annual revenue increased this year.'],
@@ -37,7 +37,7 @@ const rows = [
   ['luggage','手荷物','n','Please collect your luggage.'],
   ['departure','出発','n','Departure is scheduled for noon.'],
   ['delay','遅延','n','We apologize for the delay.'],
-  ['reservation','予約の確保','n','Your reservation is confirmed.'],
+  ['reservation','予約','n','Your reservation is confirmed.'],
   ['accommodation','宿泊施設','n','Accommodation is included.'],
   ['negotiation','交渉','n','The negotiation was successful.'],
   ['contract','契約','n','Please sign the contract.'],
@@ -120,4 +120,15 @@ const rows = [
   ['otherwise','そうでなければ','d','Hurry, otherwise you will be late.'],
   ['nevertheless','それにもかかわらず','d','It was difficult; nevertheless, we succeeded.'],
 ];
-export const WORDS = rows.map(([word, meaning, type, example]) => ({word, meaning, type, example}));
+const related = {
+  appointment:'booking', reservation:'booking',
+  attend:'attendance', participate:'attendance',
+  notify:'inform', announce:'inform',
+  facility:'place', accommodation:'place', venue:'place',
+  shipment:'goods', merchandise:'goods',
+  requirement:'eligibility', qualification:'eligibility',
+  fee:'payment', expense:'payment',
+  applicant:'applicant', candidate:'applicant',
+  supplier:'supplier', manufacturer:'supplier',
+};
+export const WORDS = rows.map(([word, meaning, type, example]) => ({word, meaning, type, example, group:related[word] || word}));

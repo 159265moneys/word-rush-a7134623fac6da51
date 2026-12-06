@@ -35,7 +35,10 @@ export class ArcadeAudio {
     source.connect(filter);filter.connect(gain);gain.connect(this.master);source.start(t);source.stop(t+duration);
     this.nodes.add(source);source.onended=()=>{this.nodes.delete(source);source.disconnect();filter.disconnect();gain.disconnect();};
   }
-  setEnergy(combo,round) { this.level=Math.min(1,Math.pow(Math.min(combo,16)/16,.7)*.65+round*.13); }
+  setEnergy(combo,round) {
+    const phase=[0,.25,.4,.57,.75,.9][round] || 0;
+    this.level=Math.min(1,phase+(round?.1:.22)*(1-Math.exp(-combo/6)));
+  }
   start() { this.playing=true;this.nextBeat=this.ctx?.currentTime || 0;this.beat=0; }
   stop() { this.playing=false;for(const node of this.nodes) {try{node.stop();}catch{}}this.nodes.clear(); }
   update() {
@@ -53,6 +56,8 @@ export class ArcadeAudio {
       const seq=[0,7,12,7,3,7,15,12,0,7,10,7,3,10,15,7];
       if(b%2===0||e>.6) this.tone(bass*4*Math.pow(2,seq[b%16]/12),.08+e*.05,'square',.016+e*.024,delay);
       if(e>.45&&b%16===0)for(const note of [0,3,7])this.tone(bass*2*Math.pow(2,note/12),.7,'sawtooth',.018,delay);
+      if(e>.78&&b%8===2)this.tone(bass*16,.23,'sine',.055,delay);
+      if(e>.92&&b%4===1)this.tone(bass*8*Math.pow(2,[7,12,15,19][Math.floor(b/4)%4]/12),.14,'triangle',.05,delay);
       this.nextBeat+=subdivision;
     }
   }

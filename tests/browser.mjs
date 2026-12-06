@@ -48,6 +48,8 @@ for(const [name,type] of [['chromium',chromium],['webkit',webkit]]) {
   await page.getByRole('button',{name:'復習を閉じる'}).click();
   await page.locator('#replay').click();await page.waitForFunction(()=>window.__qa.game.phase==='answering');
   assert.equal(await page.evaluate(()=>window.__qa.game.score),0);
+  await page.locator('#pause').click();
+  await page.waitForFunction(()=>document.querySelector('#cabinet').getAnimations().every(a=>a.playState!=='running'));
   for(const [width,height] of [[430,932],[402,874],[440,956],[393,700],[852,393],[1280,800]]){
     await page.setViewportSize({width,height});
     await page.waitForFunction(({width,height})=>{const r=document.querySelector('#cabinet').getBoundingClientRect();return r.x>=-1&&r.y>=-1&&r.right<=width+1&&r.bottom<=height+1;},{width,height});

@@ -24,6 +24,7 @@ function resize() {
   cabinet.style.setProperty('--safe-top',`${parseFloat(style.paddingTop)/scale}px`);
   cabinet.style.setProperty('--safe-bottom',`${parseFloat(style.paddingBottom)/scale}px`);
   probe.remove();
+  if(running && game.question) protectQuestionText();
 }
 resize();window.addEventListener('resize',resize);window.visualViewport?.addEventListener('resize',resize);
 
@@ -56,6 +57,16 @@ function renderCombo() {
   const size=1+Math.min(game.combo,15)*.012;
   $('combo').style.scale=String(size);
 }
+function renderGain(value,tier=0,negative=false) {
+  $('gain').replaceChildren();$('gain').setAttribute('aria-label',`${negative?'-':'+'}${value}点`);
+  const symbol=document.createElement('img');symbol.src=sprite(negative?'minus':`plus-${tier}`);symbol.alt='';$('gain').append(symbol);
+  for(const char of String(value)) {const el=document.createElement('i');el.className='sprite-digit';el.style.backgroundImage=`url('${sprite(`digits-${tier}`)}')`;el.style.backgroundPosition=`${Number(char)*100/9}% 50%`;$('gain').append(el);}
+  $('gain').style.setProperty('--gain-size',`${negative?24:Math.min(47,34+game.combo*.7)}px`);
+}
+function protectQuestionText() {
+  const bounds=cabinet.getBoundingClientRect(),scale=bounds.width/393;
+  fx.protected=[...document.querySelectorAll('.word-card,.choice')].map(el=>{const r=el.getBoundingClientRect();return{x:(r.left-bounds.left)/scale+6,y:(r.top-bounds.top)/scale+6,width:r.width/scale-12,height:r.height/scale-12};});
+}
 function renderHud() {
   $('score').textContent=String(game.score).padStart(6,'0');
   $('correct-total').textContent=`${game.correct} HIT`;
@@ -67,7 +78,7 @@ function renderHud() {
   $('rush-banner').hidden=!game.round;
   if(game.round)$('rush-banner').src=sprite(`rush-${game.round-1}`);
   $('chance-track').hidden=!!game.round;$('round-pips').hidden=!game.round;
-  $('status-label').textContent=game.round?'継続チャレンジ':'RUSH CHANCE';
+  $('status-label').textContent=game.round?'継続チャレンジ':'NEXT CHANCE';
   if(game.round) {
     const hits=game.roundHits.filter(Boolean).length;
     $('status-value').textContent=`${hits}/5`;
@@ -93,11 +104,12 @@ function setCharacter(index) {
 }
 function cutin(art,detail,duration,done,tier='',simple=false) {
   game.phase='cutin';$('cutin-art').src=sprite(art);$('cutin-art').alt=art.toUpperCase();
+  cabinet.classList.add('cinematic');
   $('cutin-detail').textContent=detail;$('cutin').dataset.tier=tier;
   $('cutin').classList.toggle('simple',simple);$('cutin').hidden=false;
   impact(simple?1:tier==='rainbow'?5:3);
   if(!simple) {audio.fanfare(tier==='rainbow'?5:2);fx.burst(196,420,tier==='rainbow'?5:3);}
-  schedule(duration,()=>{$('cutin').hidden=true;done();});
+  schedule(duration,()=>{$('cutin').hidden=true;cabinet.classList.remove('cinematic');done();});
 }
 function nextQuestion() {
   if(game.remaining<=0){finish();return;}
@@ -116,7 +128,7 @@ function nextQuestion() {
     const label=document.createElement('span');label.className='answer-label';label.textContent=choice;button.append(letter,label);
     button.addEventListener('click',()=>select(choice,button));return button;
   }));
-  renderHud();renderTime();
+  renderHud();renderTime();protectQuestionText();
   if(!audio.playing)audio.start();
   if(!cabinet.classList.contains('cold')){audio.setEnergy(game.combo,game.round);fx.energy=Math.min(2,game.combo*.08+game.round*.25);}
   if(game.special) cutin(game.special,`正解で ×${SPECIALS[game.special].multiplier} ＋ RUSH`,1050,()=>{game.openQuestion();lastFrame=performance.now();},game.special);
@@ -146,24 +158,22 @@ function feedback(result) {
   if(result.correct) {
     cabinet.classList.remove('cold');audio.setEnergy(game.combo,game.round);audio.correct(game.combo,result.special);
     $('feedback-art').src=sprite(result.special?'jackpot':game.questionLeft/game.questionLimit>.65?'perfect':'nice');
-    $('feedback-art').alt='正解';$('gain').textContent=`+${fmt(result.points)}`;
-    $('gain').style.fontSize=`${Math.min(61,36+game.combo*1.7)}px`;
-    $('gain').style.color=['#ffdf45','#72ffdc','#e1efff','#ffe764','#ff9fe2'][currentTier()];
+    $('feedback-art').alt='正解';renderGain(result.points,currentTier());
     $('correction').textContent='';fx.burst(196,340,1+currentTier());impact(1+currentTier());
   } else {
-    audio.miss();fx.clear();vibrate(0);cabinet.classList.add('cold');cabinet.classList.remove('shake');$('flash').classList.remove('fire');
+    audio.miss();fx.clear({keepShots:true});vibrate(0);cabinet.classList.add('cold');cabinet.classList.remove('shake');$('flash').classList.remove('fire');
     $('feedback-art').src=sprite('miss');$('feedback-art').alt=result.timeout?'時間切れ':'不正解';
-    $('gain').textContent=result.timeout?'TIME OUT':'COMBO BREAK';$('gain').style.fontSize='15px';$('gain').style.color='#bdb0ca';
+    renderGain(result.penalty,2,true);
     $('correction').textContent=`${game.question.word} ＝ ${game.question.meaning}`;
   }
   renderHud();renderTime();if(result.correct)animate($('combo'),'bump');
   schedule(result.correct?620:1100,()=>{
     $('feedback').hidden=true;
     if(result.entered) {
-      renderHud();cutin('rush-0','ROUND 1 · SCORE ×2',1100,()=>{game.phase='transition';nextQuestion();},'');
+      renderHud();cutin('rush-0','ROUND 1 · SCORE ×2',1100,()=>{game.phase='transition';nextQuestion();},'red');
     } else if(result.continued!==null) {
       const hits=result.completedHits.filter(Boolean).length;
-      if(result.continued) cutin(`rush-${game.round-1}`,`${hits}/5 HIT · 継続! ×${Number(game.multiplier().toFixed(1))}`,1150,()=>{game.phase='transition';nextQuestion();},game.round===5?'rainbow':game.round===4?'gold':game.round===3?'silver':'');
+      if(result.continued) cutin(`rush-${game.round-1}`,`${hits}/5 HIT · 継続! ×${Number(game.multiplier().toFixed(1))}`,1150,()=>{game.phase='transition';nextQuestion();},['','red','blue','silver','gold','rainbow'][game.round]);
       else cutin('rush-end',`${hits}/5 HIT · ${Math.round(result.continuationChance*100)}%`,700,()=>{game.phase='transition';nextQuestion();},'',true);
     } else {game.phase='transition';nextQuestion();}
   });
@@ -179,7 +189,7 @@ async function start() {
 }
 function finish() {
   if(!running)return;running=false;game.phase='finished';task=null;audio.stop();vibrate(0);fx.energy=0;
-  $('feedback').hidden=true;$('cutin').hidden=true;closeModals();
+  $('feedback').hidden=true;$('cutin').hidden=true;cabinet.classList.remove('cinematic');closeModals();
   const previousBest=best;best=Math.max(best,game.score);try{localStorage.setItem('dopa-best',String(best));}catch{}
   const rate=game.answered?Math.round(100*game.correct/game.answered):0;
   const [rank,title]=game.score>=40000?['SSS','ABSOLUTE LEGEND']:game.score>=20000?['SS','RAINBOW HERO']:game.score>=10000?['S','RUSH MASTER']:game.score>=5000?['A','SHARP SHOOTER']:game.score>=2000?['B','NICE SHOT!']:['C','KEEP SHOOTING!'];
@@ -238,7 +248,7 @@ function frame(now) {
   if(game.phase!=='paused') {
     if(task) {task.left-=dt;if(task.left<=0){const fn=task.fn;task=null;fn();}}
     else if(game.phase==='answering'){const result=game.tick(dt);if(result)handleTick(result);}
-    fx.update(Math.min(dt,.05));
+    fx.protectText=game.phase==='answering';fx.update(Math.min(dt,.05));
   }
   if(running)renderTime();audio.update();requestAnimationFrame(frame);
 }
@@ -248,7 +258,7 @@ if('serviceWorker' in navigator && location.hostname!=='localhost' && location.h
 if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')) {
   window.__qa={game,finish,nextQuestion,audio,fx,preferences,pause,resume,
     getState:()=>({phase:game.phase,score:game.score,combo:game.combo,remaining:game.remaining,questionLeft:game.questionLeft,round:game.round,special:game.special,answer:game.question?.meaning,questionNumber:game.questionNumber}),
-    force:({round=0,combo=0,special=null,remaining=100}={})=>{task=null;$('cutin').hidden=true;$('feedback').hidden=true;running=true;game.round=round;game.combo=combo;game.remaining=remaining;game.roundHits=[];cabinet.classList.remove('cold');nextQuestion();task=null;$('cutin').hidden=true;game.special=special;game.phase='answering';renderHud();renderTime();audio.setEnergy(combo,round);fx.energy=round*.3+combo*.05;},
+    force:({round=0,combo=0,special=null,remaining=100}={})=>{task=null;$('cutin').hidden=true;$('feedback').hidden=true;running=true;game.round=round;game.combo=combo;game.remaining=remaining;game.roundHits=[];cabinet.classList.remove('cold','cinematic');nextQuestion();task=null;$('cutin').hidden=true;cabinet.classList.remove('cinematic');game.special=special;game.phase='answering';renderHud();renderTime();audio.setEnergy(combo,round);fx.energy=round*.3+combo*.05;},
     cutin:(tier='rainbow')=>{game.special=tier;cutin(tier,`正解で ×${SPECIALS[tier].multiplier} ＋ RUSH`,1800,()=>game.openQuestion(),tier);},
   };
 }

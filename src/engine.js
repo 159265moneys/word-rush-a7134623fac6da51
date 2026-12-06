@@ -8,7 +8,7 @@ export const SPECIALS = {
 };
 export function rollSpecial(random = Math.random) {
   const roll = random();
-  return roll < .03 ? 'rainbow' : roll < .11 ? 'gold' : roll < .26 ? 'silver' : null;
+  return roll < .015 ? 'rainbow' : roll < .055 ? 'gold' : roll < .13 ? 'silver' : null;
 }
 export function shuffle(values, random = Math.random) {
   const result = [...values];
@@ -40,7 +40,7 @@ export class Game {
     }
     const word = this.deck.pop();
     this.lastWord = word.word;
-    const distractors = shuffle(this.words.filter(w => w.type === word.type && w.meaning !== word.meaning), this.random)
+    const distractors = shuffle(this.words.filter(w => w.type === word.type && w.meaning !== word.meaning && (!word.group || w.group !== word.group)), this.random)
       .slice(0, 3).map(w => w.meaning);
     this.question = { ...word, choices: shuffle([word.meaning, ...distractors], this.random) };
     this.special = rollSpecial(this.random);
@@ -66,7 +66,7 @@ export class Game {
     const correct = choice === this.question.meaning && this.questionLeft > 0;
     const previousRound = this.round;
     const special = this.special;
-    let points = 0, entered = false, continued = null, continuationChance = 0;
+    let points = 0, penalty = 0, entered = false, continued = null, continuationChance = 0;
     this.answered++;
     if (correct) {
       this.correct++;
@@ -83,6 +83,8 @@ export class Game {
       }
     } else {
       this.combo = 0; this.chance = 0;
+      penalty = Math.min(200, this.score);
+      this.score -= penalty;
       this.mistakes.push({ word: this.question.word, meaning: this.question.meaning,
         example: this.question.example, selected: choice });
     }
@@ -102,7 +104,7 @@ export class Game {
       }
     }
     this.bestRound = Math.max(this.bestRound, this.round);
-    this.lastResult = { type: 'answer', correct, choice, points, special, entered, continued,
+    this.lastResult = { type: 'answer', correct, choice, points, penalty, special, entered, continued,
       continuationChance, completedHits, previousRound, round: this.round,
       combo: this.combo, timeout: choice === null };
     return this.lastResult;

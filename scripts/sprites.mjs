@@ -12,6 +12,7 @@ function textArt(text,w,h,colors,size=100,tilt=-4) {
 }
 for(let i=0;i<5;i++) {
   await write(`combo-${i}`,600,170,textArt('COMBO!',600,170,palette[i],106));
+  await write(`plus-${i}`,140,150,textArt('+',140,150,palette[i],110,0));
   await write(`rush-${i}`,690,215,textArt(i===4?'虹 RUSH!!':'確変 RUSH!',690,215,palette[i],108));
   await write(`digits-${i}`,1000,150,`<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="${palette[i][0]}"/><stop offset="1" stop-color="${palette[i][1]}"/></linearGradient></defs>`+Array.from({length:10},(_,n)=>`<text x="${n*100+50}" y="119" text-anchor="middle" font-family="Arial Black,Arial" font-size="126" font-weight="900" font-style="italic" fill="url(#g)" stroke="${ink}" stroke-width="8" paint-order="stroke">${n}</text>`).join(''));
 }
@@ -34,6 +35,7 @@ await write('impact',240,240,`<path d="m122 5 21 69 63-37-36 68 65 23-69 19 38 6
 await write('bullet',120,50,`<path d="M10 10h75q50 15 0 30H10Z" fill="#fff6b2" stroke="#ffbc30" stroke-width="6"/><path d="M0 25h78" stroke="white" stroke-width="8"/>`);
 await write('crosshair',100,100,`<circle cx="50" cy="50" r="27" fill="none" stroke="#fff" stroke-width="5"/><path d="M50 5v25m0 40v25M5 50h25m40 0h25" stroke="#ffdf45" stroke-width="7"/>`);
 await write('heart',100,100,`<path d="M50 88 12 49C-10 12 38-5 50 24 64-5 111 12 88 49Z" fill="#ff548b" stroke="${ink}" stroke-width="7"/>`);
+await write('minus',140,150,textArt('−',140,150,['#ddd6e5','#b2a8bf','#8c7e9b'],100,0));
 await write('crown',160,120,`<path d="m20 25 40 31 20-45 21 45 40-31-15 77H35Z" fill="#ffe842" stroke="${ink}" stroke-width="8"/><path d="M40 83h80" stroke="#ff8747" stroke-width="9"/><circle cx="80" cy="69" r="12" fill="#ff548b"/>`);
 const icon = svg(512,512,`<rect width="512" height="512" rx="110" fill="${ink}"/><circle cx="256" cy="256" r="187" fill="#ffdc43"/><path d="m284 82-132 207h86l-15 142 147-226h-96Z" fill="#ff5a9b" stroke="${ink}" stroke-width="18"/><path d="m67 111 16 24 26 9-25 15-8 29-15-23-28-7 22-20Z" fill="#55e3e1"/>`);
 for (const s of [192,512,180]) await sharp(Buffer.from(icon)).resize(s,s).png().toFile(`assets/icon-${s}.png`);

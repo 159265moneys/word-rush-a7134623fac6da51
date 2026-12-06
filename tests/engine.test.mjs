@@ -14,10 +14,10 @@ test('question bank: unique words, same-part-of-speech choices, no duplicates',(
   }
   assert.equal(seen.size,WORDS.length);
 });
-test('special probabilities use disjoint 3%, 8%, 15% ranges',()=>{
-  for(const [value,expected] of [[0,'rainbow'],[.02999,'rainbow'],[.03,'gold'],[.10999,'gold'],[.11,'silver'],[.25999,'silver'],[.26,null],[.99999,null]])assert.equal(rollSpecial(()=>value),expected);
+test('special probabilities use disjoint 1.5%, 4%, 7.5% ranges',()=>{
+  for(const [value,expected] of [[0,'rainbow'],[.01499,'rainbow'],[.015,'gold'],[.05499,'gold'],[.055,'silver'],[.12999,'silver'],[.13,null],[.99999,null]])assert.equal(rollSpecial(()=>value),expected);
   const counts={rainbow:0,gold:0,silver:0,none:0};for(let i=0;i<10000;i++)counts[rollSpecial(()=>i/10000)||'none']++;
-  assert.deepEqual(counts,{rainbow:300,gold:800,silver:1500,none:7400});
+  assert.deepEqual(counts,{rainbow:150,gold:400,silver:750,none:8700});
 });
 test('no RUSH before fourth consecutive normal hit; fourth has exact 40% threshold',()=>{
   const g=make();for(let i=0;i<3;i++){hit(g);assert.equal(g.round,0);next(g);}
@@ -67,6 +67,17 @@ test('100 active seconds end a full game, excluding feedback',()=>{
 });
 test('speed bonus rewards quicker answers without changing base points',()=>{
   const fast=make(),slow=make();slow.tick(4);assert.equal(hit(fast).points,150);assert.equal(hit(slow).points,110);
+});
+test('wrong answers lose 200 points, never below zero',()=>{
+  const g=make();g.score=500;const a=g.answer('wrong');assert.equal(a.penalty,200);assert.equal(g.score,300);
+  next(g);g.score=50;const b=g.answer('wrong');assert.equal(b.penalty,50);assert.equal(g.score,0);
+  next(g);assert.equal(g.answer('wrong').penalty,0);assert.equal(g.score,0);
+});
+test('related translations never appear as competing answers',()=>{
+  const g=make();for(let i=0;i<WORDS.length;i++) {
+    for(const choice of g.question.choices) {if(choice!==g.question.meaning)assert.notEqual(WORDS.find(w=>w.meaning===choice)?.group,g.question.group);}
+    hit(g);next(g);
+  }
 });
 test('seeded endurance: 20000 answers keep all state invariants',()=>{
   let seed=1234;const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32;};
