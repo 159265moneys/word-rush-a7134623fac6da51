@@ -30,3 +30,7 @@
 ## 配信先の緊急移転
 
 旧GitHub/Pages削除、旧URL404確認。新しいGitHub原本はPRIVATE。新本番はSites本人限定（ownerのみ、未認証401）。今後の配信先とcheckoutはdocs/DEPLOYMENT.mdを参照。Codex共有リンクはログイン待ちのため未解除。
+
+## 2026-12-07: GitHub Pagesへ切り替え
+
+ユーザーが共有問題の解決を確認し、新しいコピーの公開を明示的に指定。`word-rush-a7134623fac6da51`をPUBLICに変更してGitHub Pagesを有効化。今後の配信元はこのcheckoutのmain。URLはdocs/DEPLOYMENT.mdを参照。ゲーム内容の変更なし。
